@@ -277,4 +277,23 @@ table td.addr{white-space:normal;min-width:200px;max-width:280px}
 table td.addr+td,table td.addr+td+td{white-space:nowrap}
 .main{overflow-wrap:anywhere}.main td{overflow-wrap:normal}.main td.addr,.main .addrtxt{overflow-wrap:anywhere}.main .card{min-width:0}.main>*,.main .twocol>*{min-width:0}
 </style>
+<style id="staff-admin-css">#stBtn{border:1px solid #ffffff55;background:transparent;color:#fff;border-radius:8px;padding:6px 10px;font-weight:700;cursor:pointer}
+#stP{position:fixed;inset:0;z-index:9999;background:#f6f3ee;overflow:auto;padding:16px;display:none}#stP .w{max-width:720px;margin:auto}#stP .c{background:#fff;border:1px solid #e6ddd0;border-radius:14px;padding:14px;margin-bottom:12px}
+#stP input{width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;margin-bottom:8px}#stP label{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #eee}#stP label input{width:auto;margin:0}</style>
+<script id="staff-admin-js">
+(function(){const PERMS=[['view_orders','View Orders'],['view_customers','View Customer Details'],['view_sales','View Sales Reports'],['edit_orders','Edit Orders'],['cancel_orders','Cancel Orders'],['delete_orders','Delete Orders'],['manage_products','Manage Products'],['change_prices','Change Prices'],['website_settings','Website Settings']],NEEDS=['view_customers','edit_orders','cancel_orders','delete_orders'];
+if(!sb)return;const bar=document.querySelector('.avatar');if(!bar)return;const btn=document.createElement('button');btn.id='stBtn';btn.type='button';btn.textContent='Staff';bar.before(btn);
+const P=document.createElement('div');P.id='stP';document.body.append(P);let list=[],temp='';
+const call=async body=>{const r=await sb.functions.invoke('staff-admin',{body});if(r.error){let m=r.error.message;try{m=(await r.error.context.json()).error||m}catch(_){}throw new Error(m)}return r.data};
+async function open(){const ok=(await sb.rpc('is_admin')).data;if(ok!==true)return;const r=await sb.from('staff').select('*').order('created_at');if(r.error){toast(r.error.message);return}list=r.data||[];draw();P.style.display='block'}
+function draw(){P.innerHTML=`<div class="w"><button class="btn" data-a="close">← Back</button><h2>Staff Management</h2><p>Staff login: <b>${location.origin}/staff.html</b></p>${temp?`<div class="c" style="border-color:#e8751a"><b>Temporary password (sirf ek dafa):</b><br><code style="font-size:18px">${esc(temp)}</code></div>`:''}
+<div class="c"><h3>Naya staff</h3><input id="stN" placeholder="Name"><input id="stE" type="email" placeholder="Email"><button class="btn primary" data-a="invite">Invite</button></div>
+${list.map((s,i)=>`<div class="c" data-i="${i}"><b>${esc(s.name||s.email)}</b><div class="muted small">${esc(s.email)}</div><label><b>${s.status==='active'?'Active':'Blocked'}</b><input type="checkbox" data-k="status" ${s.status==='active'?'checked':''}></label>${PERMS.map(([k,l])=>`<label>${l}<input type="checkbox" data-k="${k}" ${s[k]?'checked':''}></label>`).join('')}<p><button class="btn" data-a="reset">Reset password</button></p></div>`).join('')||'<p>Abhi koi staff nahi.</p>'}</div>`}
+P.addEventListener('click',async e=>{const a=e.target.dataset.a;if(!a)return;if(a==='close'){temp='';P.style.display='none';return}e.target.disabled=true;
+try{if(a==='invite'){const d=await call({action:'invite',name:P.querySelector('#stN').value,email:P.querySelector('#stE').value});temp=d.password}else{const s=list[e.target.closest('[data-i]').dataset.i];if(!confirm('Password reset karein: '+s.email+'?')){e.target.disabled=false;return}temp=(await call({action:'reset_password',user_id:s.user_id})).password}await open();P.scrollTop=0}catch(x){toast(x.message);e.target.disabled=false}});
+P.addEventListener('change',async e=>{const k=e.target.dataset.k;if(!k)return;const s=list[e.target.closest('[data-i]').dataset.i],on=e.target.checked,u={};
+if(k==='status')u.status=on?'active':'blocked';else{u[k]=on;if(on&&NEEDS.includes(k))u.view_orders=true;if(!on&&k==='view_orders')NEEDS.forEach(n=>u[n]=false)}
+u.updated_at=new Date().toISOString();const r=await sb.from('staff').update(u).eq('user_id',s.user_id).select();if(r.error||!r.data.length)toast('Save nahi hua');else Object.assign(s,r.data[0]);draw()});
+btn.onclick=open})();
+</script>
 </body></html>
